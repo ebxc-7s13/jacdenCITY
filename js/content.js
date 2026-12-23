@@ -88,6 +88,7 @@ export const PROJECTS = [
       ['pi-seg', 'On-edge watershed segmentation.'], ['pi-denoise', 'On-edge FASCANet denoising.'], ['pi-denoise2', 'Denoising with the full local inference pipeline.'], ['pi-settings', 'Acquisition settings: exposure, gain, LED intensity, channel.'],
       ['pi-normal', 'Screening output for a normal cell.'], ['pi-smoker', 'Screening output for a smoker cell.'], ['pi-cancer', 'Screening output for a cancer cell.'],
       ['ms-common', 'Brightfield acquisition with a common region of interest.'], ['ms-channels', 'Multichannel fluorescence, regions of interest and composite.'],
+      ['ms-blue', 'Blue-channel image acquisition software.'], ['ms-red', 'Red-channel image acquisition software.'],
       ['oral-greensoft', 'Green-channel imaging software.'], ['oral-segsoft', 'Cell segmentation software.'],
     ],
     video: ['ms-demo', 'OncoSpectrix prototype demonstration.'],
