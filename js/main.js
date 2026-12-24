@@ -1,19 +1,21 @@
 // jacdenCITY: puts the city together and runs it.
 import * as THREE from 'three';
-import { V3, clamp, lerp, damp, smooth, angDiff, col, Q, TIERS, U, guessTier, setTier, mobile, Phys, Pictures, onLoad, track, get } from './core.js';
+import { V3, clamp, lerp, damp, smooth, angDiff, col, Q, TIERS, U, guessTier, setTier, mobile, Phys, rng, Pictures, onLoad, track, get, loadSurfaces } from './core.js';
 import { World, TIMES } from './world.js';
 import { People, Crowd } from './people.js';
 import { Input, Player } from './player.js';
 import { FX } from './fx.js';
 import { Tower, FH, DECK } from './tower.js';
 import { City } from './city.js';
+import { Details } from './details.js';
+import { Life } from './life.js';
 import { UI } from './ui.js';
 import { Audio } from './audio.js';
 import { NPCS, DISTRICTS, STAMPS, PHOTONS, PROJECTS, VIDEOS } from './content.js';
 
 const $ = s => document.querySelector(s), B = document.body, KEY = 'jacdencity.v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-const G = window.G = { fps: 60, acts: [], npcs: [], seenSet: {}, aspect: {}, save: { stamps: {}, photons: {}, soft: {}, who: 'Female_Adult_05', quality: 'auto', time: 'dusk', sens: 1, mute: false, ...load() }, floorG: 1, paused: false, mode: 'title' };
+const G = window.G = { fps: 60, acts: [], npcs: [], seenSet: {}, aspect: {}, save: { stamps: {}, photons: {}, soft: {}, who: 'Female_Adult_05', quality: 'auto', hour: 14.4, flow: false, sens: 1, mute: false, ...load() }, floorG: 1, paused: false, mode: 'title' };
 G.store = () => { try { localStorage.setItem(KEY, JSON.stringify(G.save)); } catch { } }; G.sleep = s => new Promise(r => setTimeout(r, s * 1000)); G.seen = k => { G.seenSet[k] = 1; };
 const P0 = new URLSearchParams(location.search);
 
@@ -47,7 +49,7 @@ G.fade = (v, s = .4) => new Promise(r => { const f = $('#flash'); f.style.transi
 G.gravity = (g, floor) => { G.floorG = g; G.floorGi = floor; };
 G.toggleBoard = v => { const p = G.player; v ??= !p.board; if (v && (G.indoor || p.locked)) { if (G.indoor) G.ui.toast('The hoverboard only flies outside.'); return; } p.board = v; if (v) G.audio.whoosh(); $('[data-k=board]').classList.toggle('on', v); };
 G.vision = v => { const m = G.vis = v ?? ((G.vis || 0) + 1) % 3, e = $('#vis'); e.hidden = !m; if (m) { e.children[0].textContent = m === 1 ? 'AFI vision, raw' : 'AFI vision, denoised'; e.children[1].textContent = m === 1 ? 'The city as a weak fluorescence signal, buried in photon noise. Press again to clean it.' : 'Same light, less noise, texture kept. This is the job FASCANet does for cell images.'; } G.audio.blip([300, 520, 780][m]); };
-G.setTime = n => { G.world.setTime(n); G.save.time = n; G.store(); }; G.nextTime = () => { const k = Object.keys(TIMES), n = k[(k.indexOf(G.world.time) + 1) % k.length]; G.setTime(n); G.ui.toast(TIMES[n].name); };
+G.setTime = n => { G.world.setTime(n); G.save.hour = G.world.hour; G.store(); }; G.nextTime = () => { const l = Object.values(TIMES), n = l.find(x => x[0] > G.world.hour + .2) || l[0]; G.setTime(n[0]); G.ui.toast(n[1]); }; G.setFlow = v => { G.world.flow = G.save.flow = v; G.store(); };
 G.mute = m => { G.save.mute = m; G.store(); if (!m) G.audio.start(); G.audio.set(!m); }; G.setWho = w => { G.save.who = w; G.store(); G.player.spawn(w); }; G.setQuality = q => { G.save.quality = q; G.store(); G.ui.toast('Reloading at the new quality…'); setTimeout(() => location.reload(), 700); };
 G.warp = async id => { const d = DISTRICTS.find(d => d.id === id); if (G.player.locked) return; await G.fade(1, .35); if (id !== 'tower') G.tower.show(0); G.player.put(d.spawn[0], .1, d.spawn[1], d.spawn[2]); G.audio.whoosh(); await G.sleep(.15); G.fade(0, .6); G.last = null; };
 G.toFloor = async i => { const p = G.player; if (p.locked) return; if (!G.tower.inside && p.pos.y < 50) { await G.fade(1, .3); p.put(13.4, .1, -52, Math.PI / 2); } G.tower.ride(i); };
@@ -59,8 +61,8 @@ G.scope = x => { const p = G.player; p.locked = true; p.body.hide = true; G.lett
 const TOUR = G.TOUR = [
   [[0, 62, 178], [0, 24, 122], [0, 28, 0], [0, 12, 40], 'jacdenCITY', 'A city built from the research of Raja Viveka Vardhan Siluveru, biomedical engineer at IIEST Shibpur.', 8],
   [[-3.4, 2.6, 113], [2.6, 2.9, 42], [3, 1.9, 98], [0, 6.5, 0], 'Timeline Boulevard', 'Eight years of work, from a B.Tech at NIT Rourkela to a University Gold Medal with CGPA 9.93.', 10],
-  [[17, 5, 21], [-13, 8, 17], [0, 6, 0], [0, 6.5, 0], 'Cell Plaza', 'Living cells glow on their own in blue, green and red. Most of this research starts with that light.', 8],
-  [[-17, 4, -14], [-6, 34, -4], [0, 8, -40], [0, 38, -52], 'SRV Tower', 'One project on every floor: oral cancer screening, FASCANet, OncoSpectrix, microgravity, coal volume and ECG.', 9],
+  [[8.5, 5.2, 24], [-13, 8, 17], [0, 6, 0], [0, 6.5, 0], 'Cell Plaza', 'Living cells glow on their own in blue, green and red. Most of this research starts with that light.', 8],
+  [[-9, 3.6, -15], [-6, 34, -4], [0, 8, -40], [0, 38, -52], 'SRV Tower', 'One project on every floor: oral cancer screening, FASCANet, OncoSpectrix, microgravity, coal volume and ECG.', 9],
   [[-38, 4.4, -1], [-60, 4.6, 7], [-60, 3.4, -8], [-72, 3.2, -20], 'Science Hall', 'A science fair of working models, including the real microscope and the real two-axis gravity simulator.', 9],
   [[30, 3.6, -1], [68, 3.6, -3.4], [50, 3.2, -9], [92, 3.4, 7], 'Skill Bazaar', 'Imaging, AI, hardware, software and research methods. Every shop shows where the skill was used.', 9],
   [[34, 7, 74], [60, 6, 60], [83, 9, 62], [83, 9.6, 62], 'Lumen Cinema', 'Films from the lab, on the big screen.', 7],
@@ -76,21 +78,27 @@ async function enter() { G.audio.on = !G.save.mute; G.audio.start(); B.classList
 function welcome() { G.met = 1; $('#hud').hidden = false; setTimeout(() => G.ui.toast(mobile ? 'Mira is waiting by the gate. Walk up and tap to talk.' : 'Mira is waiting by the gate. Walk up and press E.'), 900); }
 
 async function boot() {
-  const c = G.c = $('#c'); let r; try { r = G.r = new THREE.WebGLRenderer({ canvas: c, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: P0.has('shot') }); } catch (e) { return fallback('This browser could not start 3D graphics.'); }
+  const c = G.c = $('#c'); let r; try { r = G.r = new THREE.WebGLRenderer({ canvas: c, antialias: mobile, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: P0.has('shot') }); } catch (e) { return fallback('This browser could not start 3D graphics.'); }
   G.auto = G.save.quality === 'auto'; setTier(P0.get('q') || (G.auto ? guessTier(r.getContext()) : G.save.quality)); r.info.autoReset = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.outputColorSpace = THREE.SRGBColorSpace;
   if (Q.name === 'low') r.shadowMap.type = THREE.PCFShadowMap; const scene = G.scene = new THREE.Scene(), cam = G.cam = new THREE.PerspectiveCamera(58, 1, .12, Q.far + 260); cam.position.set(90, 58, 176); cam.lookAt(0, 24, 0); onLoad.cb = f => { $('#bar').style.transform = `scaleX(${f})`; };
   G.phys = new Phys(); G.audio = new Audio(); G.ui = new UI(G); $('#index0').onclick = () => G.ui.index(); G.pics = new Pictures(); G.input = new Input(c); G.input.sens = G.save.sens; G.fx = new FX(r); G.world = new World(r, scene, G.phys); G.people = new People(scene);
   await track(Promise.all([document.fonts.load('700 40px "Chakra Petch"'), document.fonts.load('500 40px "Chakra Petch"'), document.fonts.load('400 40px "Hind Siliguri"'), document.fonts.load('600 40px "Hind Siliguri"'), document.fonts.load('600 40px "Hind Siliguri"', 'বিজ্ঞান')]).catch(() => { }));
-  await track(Promise.all([G.people.init(), get('assets/img/aspect.json').then(a => { G.aspect = a; })])); const w = G.world; w.setTime(P0.get('t') || G.save.time); w.ground(); await tick(); G.tower = new Tower(G); await tick(); G.city = new City(G); await tick(); w.traffic(); w.monorail(); w.airship(G.pics); w.drones();
+  await track(Promise.all([G.people.init(), get('assets/img/aspect.json').then(a => { G.aspect = a; })])); const w = G.world; await track(loadSurfaces()); w.setTime(P0.get('t') || G.save.hour); w.flow = G.save.flow; w.ground(); await tick(); G.tower = new Tower(G); await tick(); G.city = new City(G); await tick(); G.details = new Details(G); G.life = new Life(G); await tick(); w.traffic(); w.monorail(); w.airship(G.pics); w.drones();
   G.player = new Player(scene, G.phys, G.people, G.input); G.player.onJump = () => G.audio.hiss(.12, .05, 500); G.player.onLand = v => { G.audio.land(v); if (v > 6) G.player.shake = 1; }; for (const i in G.save.photons) if (G.city.ph[i]) G.city.ph[i].got = true; hudCount(); if (Object.keys(G.save.photons).length >= 24) gold(); if (STAMPS.every(x => G.save.stamps[x[0]])) w.droneU.gold.value = 1;
-  await track(Promise.all([G.people.need(G.save.who), G.people.need('Female_Adult_11'), w.trees(G.city.trees)])); crowd(); beacons(); resize(); addEventListener('resize', resize); G.input.onKey = key; wire();
+  await track(Promise.all([G.people.need(G.save.who), G.people.need('Female_Adult_11'), w.trees(G.city.trees), G.life.init()])); crowd(); company(); beacons(); resize(); addEventListener('resize', resize); G.input.onKey = key; wire();
   r.compile(scene, cam); G.ready = true; const e = $('#enter'); e.disabled = false; e.firstElementChild.textContent = 'Enter the city'; $('#tour0').disabled = false; $('#bar').style.transform = 'scaleX(0)'; if (P0.has('shot')) return; r.setAnimationLoop(loop);
 }
 const tick = () => new Promise(r => setTimeout(r, 0));
-function fallback(m) { $('#enter').hidden = $('#tour0').hidden = true; $('.lead').textContent = `${m} Everything in the city can still be read here.`; G.pics = { list: [] }; G.audio = new Audio(); G.input = {}; G.c = $('#c'); G.world = { time: 'dusk' }; G.ui = new UI(G); $('#index0').onclick = () => G.ui.index(); $('#index0').className = 'big'; }
+function fallback(m) { $('#enter').hidden = $('#tour0').hidden = true; $('.lead').textContent = `${m} Everything in the city can still be read here.`; G.pics = { list: [] }; G.audio = new Audio(); G.input = {}; G.c = $('#c'); G.world = { hour: 14.4 }; G.ui = new UI(G); $('#index0').onclick = () => G.ui.index(); $('#index0').className = 'big'; }
 function crowd() {
-  const N = [[0, 110], [1, 92], [-1, 74], [1, 54], [0, 34], [13, 19], [21, 4], [17, -14], [3, -22], [-15, -16], [-21, 2], [-15, 17], [-34, -4], [-44, -4], [32, -2], [50, -2], [68, -2], [86, -2], [0, -33], [-24, 62], [-33, 62], [24, 62], [-24, -34], [-40, -54], [24, -32], [42, -50], [-56, 7], [-68, 10], [-80, 6], [-56, -14], [-68, -18], [72, -16], [69, -40]], L = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [4, 11], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11], [10, 12], [12, 13], [13, 26], [26, 27], [27, 28], [13, 29], [29, 30], [6, 14], [14, 15], [15, 16], [16, 17], [8, 18], [2, 19], [19, 20], [2, 21], [9, 22], [22, 23], [7, 24], [24, 25], [16, 31], [31, 32]];
+  const N = [[0, 110], [1, 92], [-1, 74], [1, 54], [0, 34], [10, 20], [21, 4], [17, -14], [3, -22], [-12.5, -18], [-21, 2], [-15, 17], [-34, -4], [-44, -4], [32, -2], [50, -2], [68, -2], [86, -2], [0, -33], [-24, 62], [-33, 62], [24, 62], [-24, -34], [-40, -54], [24, -32], [42, -50], [-56, 7], [-68, 10], [-80, 6], [-56, -14], [-68, -18], [70.5, -16], [69, -40], [-24, -49], [70.5, -4], [11.2, 12.6]], L = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [4, 11], [5, 35], [35, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11], [10, 12], [12, 13], [13, 26], [26, 27], [27, 28], [13, 29], [29, 30], [6, 14], [14, 15], [15, 16], [16, 17], [8, 18], [2, 19], [19, 20], [2, 21], [9, 22], [22, 33], [33, 23], [7, 24], [24, 25], [16, 34], [34, 31], [31, 32]];
   G.crowd = new Crowd(G.people, G.phys, N, L, ['Business_Female_01', 'Male_Adult_14', 'Female_Adult_03', 'Business_Male_04', 'Male_Adult_20', 'Business_Female_03', 'Delivery_Male_01', 'Business_Male_01', 'Male_Child_02', 'Female_Child_01'], Q.crowd);
+}
+/* people sitting, chatting, waiting */
+function company() {
+  const D = G.details, R = rng(17), T = ['Female_Adult_03', 'Male_Adult_14', 'Business_Female_01', 'Male_Adult_20', 'Business_Male_04', 'Business_Female_03', 'Delivery_Male_01', 'Business_Male_01', 'Female_Child_01', 'Male_Child_02'], n = { low: 9, medium: 16, high: 26, ultra: 34 }[Q.name], C = D.seats.filter(s => s[4]), B = D.seats.filter(s => !s[4]); let q = 0;
+  const sit = ([x, y, z, ry], dx = 0) => G.people.add(T[q++ % 8], x + Math.cos(ry) * dx + Math.sin(ry) * .02, y + .03, z - Math.sin(ry) * dx + Math.cos(ry) * .02, ry, { clip: 'sit', s: .97 + R() * .05 }); C.forEach((s, i) => { if (q < n * .6 && i % 3 !== 1) sit(s); }); B.forEach((s, i) => { if (q < n && R() < .5) sit(s, R() < .5 ? .45 : -.45); });
+  for (const [x, z, a] of [[-16.4, 6.2, .5], [20.6, -9.4, 2.1], [47.4, 1.2, .2], [6.6, 51.6, 1.2], [-28, 66.4, .8], [36.6, 65, 2.6], [-29.6, -6.8, .1], [7.6, -25.6, 1.7], [-60, 12.4, .6], [72.4, -7.4, 2.9]].slice(0, Q.name === 'low' ? 4 : 10)) { const X = Math.sin(a) * .5, Z = Math.cos(a) * .5, t = T[q++ % 8], u = T[q++ % 8]; G.people.add(t, x - X, 0, z - Z, a, { clip: ['talk', 'excited'][q % 2] }); G.people.add(u, x + X, 0, z + Z, a + Math.PI, { clip: ['listen', 'laugh'][q >> 1 & 1] }); }
 }
 /* small markers above everything you can use */
 function beacons() { const n = 24, g = new THREE.OctahedronGeometry(.075, 0), m = G.bc = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ fog: false }), n); m.frustumCulled = false; G.scene.add(m); G.bcd = new THREE.Object3D(); for (let i = 0; i < n; i++) m.setColorAt(i, col('#fff')); }
@@ -116,15 +124,18 @@ let last = 0, T = 0, st = 0; const F = V3(); G.n = 0;
 function loop(ms) { const dt = Math.min(.05, (ms - last) / 1000 || .016); govern((ms - last) / 1000 || .016); last = ms; step(dt); draw(); }
 function step(dt) {
   T += dt; G.n++; const { player: p, cam, world: w, tower, city } = G, pos = p.pos; const inHall = Math.hypot(pos.x + 68, pos.z + 4) < 26 && pos.y < 8, inArc = Math.abs(pos.x + 52) < 15 && Math.abs(pos.z - 62) < 12; G.indoor = tower.inside || inHall || inArc; if (p.board && G.indoor) G.toggleBoard(false);
-  const gd = city.gard, inG = Math.hypot(pos.x - gd.x, pos.z - gd.z) < 25.5; p.g = inG ? city.worlds[city.wi][1] : tower.inside && tower.cur === G.floorGi ? G.floorG : 1; p.top = inG ? 24 : 0; w.indoors(G.indoor && !G.camOver?.out, dt);
+  const gd = city.gard, inG = Math.hypot(pos.x - gd.x, pos.z - gd.z) < 25.5; p.g = inG ? city.worlds[city.wi][1] : tower.inside && tower.cur === G.floorGi ? G.floorG : 1; p.top = inG ? 24 : 0; const inShop = pos.x > 34 && pos.x < 88 && (pos.z < -8 && pos.z > -21 || pos.z > 4 && pos.z < 17); w.indoors((G.indoor || inShop) && !G.camOver?.out, dt, inHall ? .84 : 0);
   if (G.mode === 'play' && !G.paused) { p.update(dt, G.indoor); if (p.ground && p.speed > .5 && !p.board && !p.locked) { st += p.speed * dt; if (st > (p.speed > 3 ? 1.5 : .78)) { st = 0; G.audio.step(p.speed > 3, G.indoor); } } target(); }
   if (G.camOver) G.camOver(cam, dt); else if (G.mode === 'title') { const a = T * .035 + .5; cam.position.set(Math.sin(a) * 118, 46 + Math.sin(T * .1) * 8, 34 + Math.cos(a) * 118); cam.lookAt(0, 24, 10); if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); } } else p.camera(cam, dt, G.indoor);
   cam.updateMatrixWorld(); cam.getWorldDirection(F); const eye = cam.position, foc = G.focus || (G.mode === 'title' ? V3(0, 0, 20) : pos); tower.update(T, dt, pos, eye); city.update(T, dt, G.focus ? foc : pos, eye); G.crowd?.update(dt, pos);
   for (const n of G.npcs) { const q = n.p, d = Math.hypot(pos.x - n.x, pos.z - n.z), near = d < 4 && Math.abs(pos.y - n.y) < 2 && G.mode === 'play' && !G.touring; const want = n.turn ?? (near ? Math.atan2(pos.x - n.x, pos.z - n.z) : n.yaw); q.yaw += angDiff(q.yaw, want) * (1 - Math.exp(-dt * 4)); q.hide = n.floor > 0 ? !(tower.floors[n.floor]?.g.visible) : false; }
-  G.people.update(dt, eye, F); G.pics.update(eye, G.vids); films(eye, F); w.update(T, dt, foc, cam); markers(T); if (G.mode === 'play') { mini(); district(pos); }
-  G.fx.vision = damp(G.fx.vision, G.vis ? 1 : 0, 5, dt); G.fx.noise = damp(G.fx.noise, G.vis === 2 ? .1 : 1, 2.2, dt); G.fx.warp = damp(G.fx.warp, G.vis ? .12 : p.board && p.speed > 11 ? .08 : 0, 4, dt); if (G.n % 30 === 0) G.audio.mix(G.indoor, eye.y);
+  G.people.update(dt, eye, F); G.pics.update(eye, G.vids); films(eye, F); w.update(T, dt, foc, cam); G.details.update(eye); G.life.update(T, dt, pos, eye); markers(T); if (G.mode === 'play') { mini(); district(pos); }
+  G.fx.vision = damp(G.fx.vision, G.vis ? 1 : 0, 5, dt); G.fx.noise = damp(G.fx.noise, G.vis === 2 ? .1 : 1, 2.2, dt); G.fx.warp = damp(G.fx.warp, G.vis ? .12 : p.board && p.speed > 11 ? .08 : 0, 4, dt); if (G.n % 30 === 0) G.audio.mix(G.indoor, eye.y, U.night.value, Math.hypot(pos.x, pos.z), G.life.near(pos));
 }
-function draw() { G.fx.render(G.scene, G.cam, G.world.expo * (G.tower.inside ? 1.05 : 1)); }
+function draw() { const f = G.fx, w = G.world; f.sunUp = w.sunUp; f.sunDir = w.sunDir; f.sunCol = w.sun.color; f.shaftK = (G.indoor ? .25 : 1) * lerp(.55, .22, clamp(w.sunDir.y * 1.6)); f.th = lerp(1.7, .82, U.night.value); const e = w.expoNow || w.expo;
+  // the city-wide shadow map is drawn once per change of sun, without anything that walks or drives
+  if (w.farNow) { w.farNow = false; const off = []; for (const m of [...G.life.g.children, ...Object.values(G.people.types).flatMap(t => t.lod.map(l => l.m))]) if (m.castShadow && !m.isInstancedMesh) { m.castShadow = false; off.push(m); } for (const m of w.treeFar || []) m.castShadow = true; w.sun.shadow.autoUpdate = false; f.force = true; f.render(G.scene, G.cam, e); w.sun.shadow.autoUpdate = true; for (const m of off) m.castShadow = true; for (const m of w.treeFar || []) m.castShadow = false; }
+  f.render(G.scene, G.cam, e); }
 G.step = step; G.draw = draw; G.enter = enter;
 document.addEventListener('visibilitychange', () => { if (document.hidden) { G.audio?.c?.suspend(); } else G.audio?.c?.resume(); });
 boot().catch(e => { console.error(e); fallback('The city could not load.'); });

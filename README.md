@@ -16,7 +16,7 @@ A walkable sci-fi city that presents the research of **Raja Viveka Vardhan Siluv
 | Gravity Garden | Jump with the gravity of Earth, Mars, the Moon or open space |
 | Signal Tower | Contact |
 
-Extras: an 80-second drone tour, a hoverboard, an autofluorescence "AFI vision" with raw and denoised modes, a live db2 wavelet bench, a passport with 14 stamps, 24 hidden photons, and dusk, night and morning light. **Everything** opens the same content as plain reading, without walking.
+Extras: an 80-second drone tour, a hoverboard, an autofluorescence "AFI vision" with raw and denoised modes, a live db2 wavelet bench, a passport with 14 stamps and 24 hidden photons. The sun really moves: pick an hour in Settings, press T to step through the day, or let a whole day pass in 20 minutes. Lamps, windows and wet streets follow it. **Everything** opens the same content as plain reading, without walking.
 
 ## Controls
 
@@ -44,7 +44,7 @@ python3 -m http.server 8000
 
 All text, numbers, milestones, dialogue and links are in [`js/content.js`](js/content.js). Pictures are in `assets/img` (a large `.webp` and a small `.s.webp` for each) and films in `assets/video`. To add a figure to a project, put the two files in place, add its width-to-height ratio to `assets/img/aspect.json`, and add one line to that project's `media` list.
 
-`tools/` holds the scripts that prepared the media and models.
+`tools/` holds the scripts that prepared the media, models and surface textures.
 
 ## How it is built
 
@@ -53,17 +53,20 @@ Plain ES modules on three.js.
 | File | Job |
 | --- | --- |
 | `js/core.js` | Quality tiers, materials, the geometry kit, text atlas, collisions |
-| `js/world.js` | Sky, sun, wet ground, skyline, traffic, monorail, airship, drones |
+| `js/world.js` | Sky, moving sun and its two shadow maps, ground, skyline, trees, monorail, airship, drones |
+| `js/details.js` | Shopfronts, balconies, street furniture, café tables, planters, signs |
+| `js/interior.js` | Furniture and lab equipment for every room |
+| `js/life.js` | Cars, pigeons, kites, grass, flowers, leaves, steam, fountain, flags |
 | `js/tower.js`, `js/city.js`, `js/exhibits.js` | The places and the working models |
 | `js/people.js`, `js/player.js` | Characters, crowd, movement, camera |
-| `js/fx.js` | Reflections, bloom, AFI vision |
+| `js/fx.js` | Contact shading, sun shafts, reflections, bloom, AFI vision |
 | `js/ui.js`, `js/audio.js`, `js/main.js` | Interface, synthesised sound, game loop |
 
-To stay fast, thousands of parts are merged into a few meshes, characters are animated on the graphics chip, tower floors and models load only when you get near, and the game lowers its own resolution and effects when frames get slow. Settings also has a manual quality choice.
+To stay fast, thousands of parts are merged per street tile and tiles far from you are switched off, characters are animated on the graphics chip, tower floors and models load only when you get near, and the game lowers its own resolution and effects when frames get slow. Settings also has a manual quality choice.
 
 ## Good to know
 
-- The characters are invented. They do not represent real people.
+- The characters are invented. They do not represent real people. The shop names on the ordinary buildings are invented too.
 - The wavelet bench is a classical soft-threshold demo, not the trained FASCANet network.
 - The research describes a triage aid. Nothing here is medical advice or a diagnostic tool.
 

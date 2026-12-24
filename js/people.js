@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { V3, clamp, damp, angDiff, rng, get, bin, tex, Q } from './core.js';
 
-const NB = 23, W = NB * 3, CLIPS = ['idle', 'walk', 'stride', 'stroll', 'run', 'look', 'wait', 'talk', 'excited', 'listen', 'laugh', 'phone', 'text', 'sit', 'dance', 'cheer', 'clap'];
+const CAP = 20, NB = 23, W = NB * 3, CLIPS = ['idle', 'walk', 'stride', 'stroll', 'run', 'look', 'wait', 'talk', 'excited', 'listen', 'laugh', 'phone', 'text', 'sit', 'dance', 'cheer', 'clap'];
 const SKIN = `attribute vec4 iP,iA,iB;attribute vec4 si,sw;uniform sampler2D bT;
 mat4 bm(int r,int b){vec4 a=texelFetch(bT,ivec2(b*3,r),0),c=texelFetch(bT,ivec2(b*3+1,r),0),d=texelFetch(bT,ivec2(b*3+2,r),0);return transpose(mat4(a,c,d,vec4(0.,0.,0.,1.)));}
 mat4 sk(float r){ivec4 k=ivec4(si+.5);int q=int(r+.5);mat4 m=bm(q,k.x)*sw.x+bm(q,k.y)*sw.y;if(sw.z>0.)m+=bm(q,k.z)*sw.z;if(sw.w>0.)m+=bm(q,k.w)*sw.w;return m;}
@@ -22,7 +22,7 @@ export class People {
     const mt = T.mat = new THREE.MeshStandardMaterial({ map, normalMap: nm, roughness: .74, metalness: 0, alphaTest: .45, side: THREE.DoubleSide }), dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: .45 });
     mt.onBeforeCompile = s => { Object.assign(s.uniforms, un); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN).replace('#include <beginnormal_vertex>', 'mat4 pm=pose();mat3 ym=yawM();vec3 objectNormal=normalize(ym*(mat3(pm)*normal));').replace('#include <begin_vertex>', 'vec3 transformed=ym*((pm*vec4(position,1.)).xyz*iA.w)+iP.xyz;'); };
     dm.onBeforeCompile = s => { Object.assign(s.uniforms, un); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN).replace('#include <begin_vertex>', 'vec3 transformed=yawM()*((pose()*vec4(position,1.)).xyz*iA.w)+iP.xyz;'); }; mt.customProgramCacheKey = () => 'person'; dm.customProgramCacheKey = () => 'personD';
-    p.lod.forEach(([c, o]) => { const g = new THREE.InstancedBufferGeometry(); for (const k in at) g.setAttribute(k, at[k]); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, o, c).slice(), 1)); const I = {}; for (const k of ['iP', 'iA', 'iB']) { I[k] = new THREE.InstancedBufferAttribute(new Float32Array(12 * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, I[k]); } const m = new THREE.Mesh(g, mt); m.customDepthMaterial = dm; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.visible = false; this.scene.add(m); T.lod.push({ g, m, I, n: 0 }); });
+    p.lod.forEach(([c, o]) => { const g = new THREE.InstancedBufferGeometry(); for (const k in at) g.setAttribute(k, at[k]); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, o, c).slice(), 1)); const I = {}; for (const k of ['iP', 'iA', 'iB']) { I[k] = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, I[k]); } const m = new THREE.Mesh(g, mt); m.customDepthMaterial = dm; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.visible = false; this.scene.add(m); T.lod.push({ g, m, I, n: 0 }); });
     this.types[n] = T; for (const q of this.list) if (q.type === n) q.T = T; return T;
   }
   bake(T, p, inv, loc) {
@@ -38,7 +38,7 @@ export class People {
     for (const n in this.types) for (const l of this.types[n].lod) l.n = 0;
     for (const p of this.list) {
       p.t += dt * p.rate; if (p.fade > 0) { p.fade = Math.max(0, p.fade - dt * 4.5); p.oldT += dt; } if (p.hide || !p.T) continue; const dx = p.x - cam.x, dy = p.y - cam.y, dz = p.z - cam.z, d = dx * dx + dy * dy + dz * dz; if (!p.keep && (d > 8100 || (dx * fwd.x + dz * fwd.z < -5 && d > 150))) continue;
-      const L = p.keep || d < NEAR ? 0 : d < NEAR * 7 ? 1 : 2, l = p.T.lod[L]; if (l.n >= 12) continue; const i = l.n++, k = p.T.clips[p.clip], f = ((p.t / k.T) % 1 + 1) % 1 * k.N, a = f | 0; l.I.iP.setXYZW(i, p.x, p.y, p.z, p.yaw); l.I.iA.setXYZW(i, k.r + a % k.N, k.r + (a + 1) % k.N, f - a, p.s); let o = 0; if (p.fade > 0 && p.old) { const e = p.T.clips[p.old]; o = e.r + (((p.oldT / e.T) % 1 + 1) % 1 * e.N | 0) % e.N; } l.I.iB.setXYZW(i, o, p.old ? p.fade * p.fade * (3 - 2 * p.fade) : 0, p.lean, 0);
+      const L = p.keep || d < NEAR ? 0 : d < NEAR * 7 ? 1 : 2, l = p.T.lod[L]; if (l.n >= CAP) continue; const i = l.n++, k = p.T.clips[p.clip], f = ((p.t / k.T) % 1 + 1) % 1 * k.N, a = f | 0; l.I.iP.setXYZW(i, p.x, p.y, p.z, p.yaw); l.I.iA.setXYZW(i, k.r + a % k.N, k.r + (a + 1) % k.N, f - a, p.s); let o = 0; if (p.fade > 0 && p.old) { const e = p.T.clips[p.old]; o = e.r + (((p.oldT / e.T) % 1 + 1) % 1 * e.N | 0) % e.N; } l.I.iB.setXYZW(i, o, p.old ? p.fade * p.fade * (3 - 2 * p.fade) : 0, p.lean, 0);
     }
     for (const n in this.types) for (const l of this.types[n].lod) { l.g.instanceCount = l.n; l.m.visible = l.n > 0; if (l.n) for (const k in l.I) l.I[k].needsUpdate = true; }
   }
