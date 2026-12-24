@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>jacdenCITY</title>
+<meta name="claude:search" content="A walkable 3D sci-fi city that presents a biomedical engineer's research portfolio. Visitors play as a man or a woman, explore a tower with one project per floor, a science fair with working device models, a skill bazaar, a timeline street, an archive and an outdoor cinema. Also called a game portfolio, open-world portfolio or virtual exhibition.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="description" content="Explore the research of Raja Viveka Vardhan Siluveru by walking through a futuristic city.">
+<meta name="theme-color" content="#0a1420">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a1420'/%3E%3Cpath d='M6 26V14h5v12M13 26V6h6v20M21 26V11h5v15' fill='none' stroke='%237fe3ff' stroke-width='2'/%3E%3Ccircle cx='16' cy='11' r='1.6' fill='%23ffb070'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body class="title">
+<canvas id="c" tabindex="0" aria-label="jacdenCITY, a 3D city you can walk through"></canvas>
+<div id="bars"><i></i><i></i></div>
+<div id="flash"></div>
+
+<main id="start">
+  <div class="hero">
+    <h1>jacden<b>CITY</b></h1>
+    <p class="lead">A city built from one researcher’s work. Walk in, ride the tower, try the machines, and meet the research of <strong>Raja Viveka Vardhan Siluveru</strong>.</p>
+    <div class="who" role="radiogroup" aria-label="Choose who you walk as">
+      <button role="radio" data-who="Female_Adult_05" aria-checked="true"><img src="assets/img/woman.webp" alt="" width="120" height="150"><span>Walk as her</span></button>
+      <button role="radio" data-who="Male_Adult_17" aria-checked="false"><img src="assets/img/man.webp" alt="" width="120" height="150"><span>Walk as him</span></button>
+    </div>
+    <div class="go"><button id="enter" class="big" disabled><span>Loading the city</span><i id="bar"></i></button><button id="tour0" class="ghost" disabled>Take the 80-second tour</button><button id="index0" class="ghost">Read it all without walking</button></div>
+    <p class="keys desk">Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, look with the mouse, interact with <kbd>E</kbd>. Best with sound.</p>
+    <p class="keys touch">Left thumb walks, right thumb looks. Best in landscape, with sound.</p>
+  </div>
+</main>
+
+<div id="hud" hidden>
+  <button id="mini" aria-label="Open the city map"><canvas width="220" height="220"></canvas></button>
+  <div id="where"><b></b><span></span></div>
+  <div id="goal"><span id="stamps">0 / 14</span><span id="phot"><i style="--c:#4f8cff">0</i><i style="--c:#38e1a4">0</i><i style="--c:#ff5a5f">0</i></span></div>
+  <div id="menu"><button data-a="passport">Passport</button><button data-a="index">Everything</button><button data-a="settings">Settings</button></div>
+  <button id="prompt" hidden><kbd>E</kbd><span></span></button>
+  <div id="hint" class="desk"><kbd>Shift</kbd> run <kbd>Space</kbd> jump <kbd>H</kbd> hoverboard <kbd>V</kbd> AFI vision <kbd>M</kbd> map</div>
+  <div id="vis" hidden><b></b><span></span></div>
+  <div id="pad" class="touch"><button data-k="vision" aria-label="AFI vision">AFI</button><button data-k="board" aria-label="Hoverboard">Board</button><button data-k="run" aria-label="Run">Run</button><button data-k="jump" aria-label="Jump">Jump</button></div>
+</div>
+<div id="stick" class="touch"><i></i></div>
+<div id="banner" aria-live="polite"><h2></h2><p></p></div>
+<div id="caption" aria-live="polite"></div>
+<div id="toast" role="status"></div>
+<div id="talk" hidden></div>
+<dialog id="panel"><button class="x" aria-label="Close">Close</button><div class="body"></div></dialog>
+<noscript>jacdenCITY needs JavaScript. The same work is on the portfolio website: srv-resesrch-portfolio.vercel.app</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+// All sound is synthesised here: a slow pad, city hum, footsteps, chimes and the spoken guide. No audio files.
+export class Audio {
+  constructor() { this.on = true; this.vol = .7; }
+  start() {
+    if (this.c) { this.c.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.c = new A(), m = this.m = c.createGain(); m.gain.value = this.on ? this.vol : 0; const cp = c.createDynamicsCompressor(); m.connect(cp).connect(c.destination);
+    const len = c.sampleRate * 2.6, ir = c.createBuffer(2, len, c.sampleRate); for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); } this.rv = c.createConvolver(); this.rv.buffer = ir; const rg = c.createGain(); rg.gain.value = .5; this.rv.connect(rg).connect(m);
+    const nb = this.nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const n = c.createBufferSource(); n.buffer = nb; n.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 230; const g = this.hum = c.createGain(); g.gain.value = .05; n.connect(f).connect(g).connect(m); n.start();
+    this.pf = c.createBiquadFilter(); this.pf.type = 'lowpass'; this.pf.frequency.value = 620; this.pg = c.createGain(); this.pg.gain.value = .055; this.pf.connect(this.pg); this.pg.connect(m); this.pg.connect(this.rv); this.ch = 0; this.pad();
+  }
+  pad() { const c = this.c; if (!c) return; const C = [[50, 57, 62, 65, 69], [46, 53, 62, 65, 72], [41, 53, 60, 64, 69], [48, 55, 60, 67, 71]][this.ch++ % 4], t = c.currentTime; for (const n of C) for (const d of [-5, 5]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.value = 440 * 2 ** ((n - 69) / 12); o.detune.value = d; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.16, t + 4); g.gain.linearRampToValueAtTime(0, t + 13); o.connect(g).connect(this.pf); o.start(t); o.stop(t + 13.2); } this.pf.frequency.linearRampToValueAtTime(480 + Math.random() * 520, t + 8); if (this.ch % 2) for (let i = 0; i < 3; i++) this.tone(440 * 2 ** ((C[2 + i % 3] + 12 - 69) / 12), t + 5 + i * .8, 1.8, .022, 'sine', 1); setTimeout(() => this.pad(), 9000); }
+  tone(f, t = 0, d = .3, v = .1, type = 'sine', rev = .4) { const c = this.c; if (!c) return; t = Math.max(t, c.currentTime); const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(this.m); if (rev) { const r = c.createGain(); r.gain.value = rev; g.connect(r).connect(this.rv); } o.start(t); o.stop(t + d + .05); return o; }
+  hiss(d, v, f, type = 'bandpass', q = .8, t = 0) { const c = this.c; if (!c) return; t = Math.max(t, c.currentTime); const n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.nb; n.playbackRate.value = .8 + Math.random() * .4; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); n.connect(b).connect(g).connect(this.m); n.start(t, Math.random()); n.stop(t + d); }
+  step(run, inside) { this.hiss(.09, run ? .075 : .045, inside ? 900 : 1500 + Math.random() * 500, 'bandpass', 1.2); this.hiss(.07, run ? .09 : .05, 160, 'lowpass', .7); }
+  land(v) { this.hiss(.16, Math.min(.2, .03 * v), 240, 'lowpass'); }
+  blip(f = 620) { this.tone(f, 0, .16, .07, 'triangle', .3); } open() { this.tone(520, 0, .2, .05, 'triangle'); this.tone(780, this.c?.currentTime + .06, .25, .05, 'triangle'); } close() { this.tone(520, 0, .16, .04, 'triangle'); }
+  note(i) { const S = [0, 2, 4, 7, 9]; this.tone(261.6 * 2 ** ((S[i % 5] + 12 * (i / 5 | 0)) / 12), 0, 1.3, .09, 'sine', .9); }
+  photon(k) { [0, 7, 12].forEach((s, i) => this.tone(660 * 2 ** ((s + k * 2) / 12), (this.c?.currentTime || 0) + i * .07, .7, .07, 'sine', .9)); }
+  stamp() { [0, 4, 7, 12].forEach((s, i) => this.tone(392 * 2 ** (s / 12), (this.c?.currentTime || 0) + i * .1, 1.2, .08, 'triangle', .8)); }
+  ding() { this.tone(988, 0, 1.4, .08, 'sine', .8); this.tone(784, (this.c?.currentTime || 0) + .22, 1.6, .08, 'sine', .8); }
+  lift(T) { const c = this.c; if (!c) return; const o = this.tone(70, 0, T, .06, 'sawtooth', .1); o.frequency.linearRampToValueAtTime(150, c.currentTime + T * .5); o.frequency.linearRampToValueAtTime(70, c.currentTime + T); }
+  whoosh() { this.hiss(.9, .08, 700, 'bandpass', .6); }
+  mix(inside, h) { if (this.c) { this.hum.gain.setTargetAtTime(inside ? .015 : .05 + Math.min(.05, h * .0006), this.c.currentTime, .4); } }
+  set(on) { this.on = on; if (this.m) this.m.gain.setTargetAtTime(on ? this.vol : 0, this.c.currentTime, .05); if (!on) this.hush(); }
+  speak(t) { this.hush(); if (!('speechSynthesis' in window) || !this.on) return false; const u = new SpeechSynthesisUtterance(t.replace(/±/g, 'plus or minus').replace(/ρ/g, 'rho').replace(/~/g, 'about ')); u.rate = 1.02; const v = speechSynthesis.getVoices(); u.voice = v.find(x => /en-IN/i.test(x.lang)) || v.find(x => /^en/i.test(x.lang)) || null; speechSynthesis.speak(u); return true; }
+  hush() { window.speechSynthesis?.cancel(); }
+}
