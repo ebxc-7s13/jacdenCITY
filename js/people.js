@@ -10,7 +10,7 @@ mat4 pose(){mat4 m=sk(iA.x);if(iA.z>.01)m=m*(1.-iA.z)+sk(iA.y)*iA.z;if(iB.y>.01)
 mat3 yawM(){float c=cos(iP.w),s=sin(iP.w);return mat3(c,0.,-s,0.,1.,0.,s,0.,c);}`;
 
 export class People {
-  constructor(scene) { this.scene = scene; this.types = {}; this.list = []; this.wait = {}; }
+  constructor(scene) { this.scene = scene; this.types = {}; this.list = []; this.wait = {}; this.open = false; }
   async init() { const [j, c] = await Promise.all([get('assets/people/people.json'), bin('assets/people/clips.txt')]); this.j = j; this.c = c; this.par = j.bones.map(b => b[1]); }
   need(n) { return this.wait[n] ||= this.load(n); }
   async load(n) {
@@ -31,7 +31,9 @@ export class People {
       for (let f = 0; f < a.N; f++, r++) for (let i = 0; i < NB; i++) { q.fromArray(qs, (f * NB + i) * 4).normalize(); const u = this.par[i]; if (u < 0) { P[i].fromArray(ps, f * 3).multiplyScalar(k); R[i].copy(q); } else { R[i].copy(R[u]).multiply(q); P[i].copy(loc[i]).applyQuaternion(R[u]).add(P[u]); } m.compose(P[i], R[i], one).multiply(inv[i]); const e = m.elements, o = (r * W + i * 3) * 4; for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) d[o + y * 4 + x] = hf(e[x * 4 + y]); } }
     T.tex = new THREE.DataTexture(d, W, rows, THREE.RGBAFormat, THREE.HalfFloatType); T.tex.needsUpdate = true;
   }
-  add(type, x, y, z, yaw, o = {}) { const p = { type, T: this.types[type], x, y, z, yaw, clip: 'idle', t: Math.random() * 5, rate: 1, s: 1, fade: 0, lean: 0, hide: false, ...o }; this.list.push(p); if (!p.T) this.need(type); return p; }
+  add(type, x, y, z, yaw, o = {}) { const p = { type, T: this.types[type], x, y, z, yaw, clip: 'idle', t: Math.random() * 5, rate: 1, s: 1, fade: 0, lean: 0, hide: false, ...o }; this.list.push(p); if (!p.T && this.open) this.need(type); return p; }
+  // everybody except you and the guide arrives after the gate has opened, nearest first, two at a time
+  async rest(x, z) { this.open = true; const D = {}; for (const p of this.list) if (!p.T) D[p.type] = Math.min(D[p.type] ?? 1e9, Math.hypot(p.x - x, p.z - z)); const q = Object.keys(D).sort((a, b) => D[a] - D[b]), go = async () => { while (q.length) await this.need(q.shift()).catch(() => { }); }; await Promise.all([go(), go()]); }
   play(p, c, rate = 1) { p.rate = rate; if (p.clip === c) return; p.old = p.clip; p.oldT = p.t; const T = p.T; if (T && T.clips[c].speed > 0 && T.clips[p.clip].speed > 0) p.t = p.t / T.clips[p.clip].T * T.clips[c].T; else p.t = 0; p.clip = c; p.fade = 1; }
   update(dt, cam, fwd) {
     const NEAR = { low: 6, medium: 16, high: 60, ultra: 110 }[Q.name];

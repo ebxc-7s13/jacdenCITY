@@ -53,7 +53,7 @@ export const GLSL_NOISE = NOISE;
 /* Surfaces: one sheet of 16 real materials, unpacked into texture arrays that every wall, street and floor shares. */
 export const S = { plain: 0, panel: 1, facade: 2, conc: 3, tile: 4, brick: 5, wood: 6, stone: 7, rib: 8, cloth: 9, slab: 10, grass: 11, soil: 12, gravel: 13, setts: 14, plaster: 15 };
 export async function loadSurfaces() {
-  const N = Q.surf, img = u => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => setTimeout(() => { const k = new Image(); k.onload = () => ok(k); k.onerror = no; k.src = u; }, 900); i.src = u; }), [a, b] = await Promise.all([img('assets/tex/surf_c.webp'), img('assets/tex/surf_n.webp')]), c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true });
+  const N = Q.surf, img = u => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => setTimeout(() => { const k = new Image(); k.onload = () => ok(k); k.onerror = no; k.src = u; }, 900); i.src = u; }), [a, b] = await Promise.all(['c', 'n'].map(k => img(`assets/tex/surf_${k}${N < 512 ? '.s' : ''}.webp`))), c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true });
   const arr = (im, srgb) => { const d = new Uint8Array(N * N * 4 * 16), t = im.width / 4; for (let i = 0; i < 16; i++) { g.drawImage(im, i % 4 * t, (i >> 2) * t, t, t, 0, 0, N, N); d.set(g.getImageData(0, 0, N, N).data, i * N * N * 4); } const x = new THREE.DataArrayTexture(d, N, N, 16); x.format = THREE.RGBAFormat; x.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; x.wrapS = x.wrapT = THREE.RepeatWrapping; x.minFilter = THREE.LinearMipmapLinearFilter; x.magFilter = THREE.LinearFilter; x.generateMipmaps = true; x.anisotropy = Q.name === 'low' ? 2 : 8; x.needsUpdate = true; x.onUpdate = () => { x.image.data = null; x.source.data.data = null; }; return x; };
   U.sC.value = arr(a, true); U.sN.value = arr(b, false);
 }
@@ -178,6 +178,7 @@ const UNIT = { box: new THREE.BoxGeometry(1, 1, 1), plane: new THREE.PlaneGeomet
 const cylCache = {}; const cylGeo = (top, seg, open) => cylCache[`${top}|${seg}|${open}`] ||= new THREE.CylinderGeometry(top, 1, 1, seg, 1, open);
 const M = new THREE.Matrix4(), QU = new THREE.Quaternion(), EU = new THREE.Euler();
 export const mat = (x, y, z, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V3(sx, sy, sz));
+const i8 = a => { const n = a.length, o = new Int8Array(n); for (let i = 0; i < n; i++) o[i] = Math.round(a[i] * 127); return o; };
 export class Kit {
   constructor(phys, atlas) { this.phys = phys; this.atlas = atlas || new Atlas(); this.b = {}; this.cols = []; this.base = null; }
   bucket(k) { return this.b[k] ||= { p: [], n: [], c: [], m: [], f: [], i: [] }; }
@@ -202,7 +203,7 @@ export class Kit {
   text(blocks, x, y, z, ry = 0, o = {}) { let m = mat(x, y, z, ry, o.rx || 0); if (this.base) m = this.base.clone().multiply(m); return this.atlas.text(blocks, m, o); }
   build(group, { shadow = true, receive = true, atlas = true } = {}) {
     const mats = { solid: solidMat, glow: glowMat, glass: glassMat }; this.mesh = {};
-    for (const k in this.b) { const B = this.b[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(B.n, x => Math.round(x * 127)), 3, true)); g.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3)); if (B.m.length) g.setAttribute('aM', new THREE.Float32BufferAttribute(B.m, 3)); if (B.f.length) g.setAttribute('aF', new THREE.Float32BufferAttribute(B.f, 2)); g.setIndex(B.p.length / 3 < 65536 ? new THREE.BufferAttribute(new Uint16Array(B.i), 1) : new THREE.BufferAttribute(new Uint32Array(B.i), 1));
+    for (const k in this.b) { const B = this.b[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(i8(B.n), 3, true)); g.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3)); if (B.m.length) g.setAttribute('aM', new THREE.Float32BufferAttribute(B.m, 3)); if (B.f.length) g.setAttribute('aF', new THREE.Float32BufferAttribute(B.f, 2)); g.setIndex(B.p.length / 3 < 65536 ? new THREE.BufferAttribute(new Uint16Array(B.i), 1) : new THREE.BufferAttribute(new Uint32Array(B.i), 1));
       const m = new THREE.Mesh(g, mats[k]); m.castShadow = shadow && k === 'solid'; m.receiveShadow = receive && k === 'solid'; if (k === 'glass') m.renderOrder = 2; m.matrixAutoUpdate = false; group.add(m); this.mesh[k] = m; }
     if (atlas) this.atlas.build(group); this.b = {}; return group;
   }

@@ -140,11 +140,12 @@ export class World {
   }
 
   /* ----- trees ----- */
-  async plants() {
-    if (this._pl) return this._pl; const [j, b] = await Promise.all([get('assets/models/trees.json'), bin('assets/models/trees.txt')]), geo = n => { const m = j[n], g = new THREE.BufferGeometry(), q = new Uint16Array(b, m.p, m.n * 3), p = new Float32Array(m.n * 3); for (let i = 0; i < p.length; i++) p[i] = m.pl[i % 3] + q[i] / 65535 * m.ps[i % 3]; g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(b, m.no, m.n * 3).slice(), 3, true)); const u = new Uint16Array(b, m.uv, m.n * 2), v = new Float32Array(m.n * 2); for (let i = 0; i < v.length; i++) v[i] = m.ul[i % 2] + u[i] / 65535 * m.us[i % 2]; g.setAttribute('uv', new THREE.BufferAttribute(v, 2)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, m.ix, m.i).slice(), 1)); return g; };
+  plants() { return this._pl ||= this.readPlants(); }
+  async readPlants() {
+    const [j, b] = await Promise.all([get('assets/models/trees.json'), bin('assets/models/trees.txt')]), geo = n => { const m = j[n], g = new THREE.BufferGeometry(), q = new Uint16Array(b, m.p, m.n * 3), p = new Float32Array(m.n * 3); for (let i = 0; i < p.length; i++) p[i] = m.pl[i % 3] + q[i] / 65535 * m.ps[i % 3]; g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(b, m.no, m.n * 3).slice(), 3, true)); const u = new Uint16Array(b, m.uv, m.n * 2), v = new Float32Array(m.n * 2); for (let i = 0; i < v.length; i++) v[i] = m.ul[i % 2] + u[i] / 65535 * m.us[i % 2]; g.setAttribute('uv', new THREE.BufferAttribute(v, 2)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, m.ix, m.i).slice(), 1)); return g; };
     // keep a share of the leaves and let each one grow, so the crown stays full
     const thin = (g, share) => { if (share >= 1) return g; const big = Math.sqrt(1 / share) * .94, P = g.attributes.position.array, ix = [], n = g.attributes.position.count >> 2; for (let q = 0; q < n; q++) { if (q * .61803 % 1 >= share) continue; for (let c = 0; c < 3; c++) { let m = 0; for (let v = 0; v < 4; v++) m += P[(q * 4 + v) * 3 + c] / 4; for (let v = 0; v < 4; v++) { const p = (q * 4 + v) * 3 + c; P[p] = m + (P[p] - m) * big; } } for (let k = 0; k < 6; k++) ix.push(g.index.array[q * 6 + k]); } g.setIndex(ix); return g; };
-    return this._pl = { geo, thin };
+    return { geo, thin };
   }
   async trees(spots) {
     const { geo, thin } = await this.plants(), share = { low: .2, medium: .32, high: .6, ultra: 1 }[Q.name];

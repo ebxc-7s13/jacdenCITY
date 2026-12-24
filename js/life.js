@@ -12,7 +12,7 @@ function tiles(scene, list, geo, mt, { place, tint, reach = 1, shadow = false, f
 
 export class Life {
   constructor(G) { this.G = G; this.R = rng(99); this.tl = []; this.g = new THREE.Group(); G.scene.add(this.g); }
-  async init() { const D = this.G.details; await Promise.all([this.vehicles(D.park), this.bushes(D.bushes)]); this.grass(); this.flowers(D.flowers); this.leaves(); this.steam(D.steam); this.fountain(); this.flags(D.flags); this.birds(); }
+  async init() { const D = this.G.details; await this.bushes(D.bushes); this.grass(); this.flowers(D.flowers); this.leaves(); this.steam(D.steam); this.fountain(); this.flags(D.flags); this.birds(); }
 
   /* ---------- vehicles ---------- */
   async vehicles(park) {

@@ -2,6 +2,10 @@
 
 A walkable sci-fi city that presents the research of **Raja Viveka Vardhan Siluveru**. Visitors choose a man or a woman, walk the streets, talk to people, ride a glass lift and try working models. It runs in a browser on a computer or a phone, with nothing to install.
 
+**Play:** https://ebxc-7s13.github.io/jacdenCITY/
+
+**Walk straight in, without the title screen:** https://ebxc-7s13.github.io/jacdenCITY/?go
+
 ## What is in the city
 
 | Place | What it shows |
@@ -62,7 +66,7 @@ Plain ES modules on three.js.
 | `js/fx.js` | Contact shading, sun shafts, reflections, bloom, AFI vision |
 | `js/ui.js`, `js/audio.js`, `js/main.js` | Interface, synthesised sound, game loop |
 
-To stay fast, thousands of parts are merged per street tile and tiles far from you are switched off, characters are animated on the graphics chip, tower floors and models load only when you get near, and the game lowers its own resolution and effects when frames get slow. Settings also has a manual quality choice.
+To stay fast, thousands of parts are merged per street tile and tiles far from you are switched off, characters are animated on the graphics chip, the gate opens before the crowd and the cars have arrived, tower floors and models load only when you get near, and the game lowers its own resolution and effects when frames get slow. Settings also has a manual quality choice.
 
 ## Good to know
 
